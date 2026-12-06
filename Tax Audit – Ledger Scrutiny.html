@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tax Audit – Ledger Scrutiny</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f0;--card:#fff;--ink:#16231e;--mut:#5b6a62;--line:#cfd8d0;--ac:#1d5c47;--hi:#b3261e;--me:#9a6400;--lo:#2b7a4b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121a16;--card:#1a251f;--ink:#e6eee9;--mut:#9fb1a6;--line:#2e3d34;--ac:#5fc29b;--hi:#ff8a80;--me:#f0b44c;--lo:#6fd19a}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans",system-ui,Arial,sans-serif}
+header{padding:18px 22px 0;border-bottom:1px solid var(--line)}h1{font-size:20px;margin:0 0 2px;font-weight:600}header p{margin:0 0 10px;color:var(--mut)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}.tab{padding:9px 16px;border:0;background:none;color:var(--mut);font:inherit;font-weight:500;cursor:pointer;border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:var(--ac);border-color:var(--ac)}.tab:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+main{padding:18px 22px;max-width:1200px;margin:auto}.pane[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:0 0 6px}.mut{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.slot{border:1px dashed var(--line);border-radius:6px;padding:10px}.slot label{font-weight:600;display:block;margin-bottom:4px}.slot small{display:block;color:var(--mut);margin-top:4px;word-break:break-all}
+input[type=file]{max-width:100%;font-size:12px}textarea,select,input[type=text]{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px}
+button.p{background:var(--ac);color:#fff;border:0;border-radius:4px;padding:9px 16px;font:inherit;font-weight:500;cursor:pointer}button.s{background:none;color:var(--ac);border:1px solid var(--ac);border-radius:4px;padding:8px 14px;font:inherit;cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}.sum{display:flex;gap:10px;flex-wrap:wrap}.sum div{flex:1;min-width:110px;border:1px solid var(--line);border-left-width:5px;border-radius:4px;padding:8px 10px;background:var(--card)}.sum b{font-size:20px;display:block}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:var(--bg);position:sticky;top:0}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;border:1px solid;white-space:nowrap}.High{color:var(--hi)}.Medium{color:var(--me)}.Low{color:var(--lo)}.Info{color:var(--mut)}
+#rep h2{margin-top:18px;border-bottom:2px solid var(--ac);padding-bottom:3px}#msg{color:var(--mut);margin:6px 0}
+@media print{header,.noprint,.tabs{display:none!important}.pane[hidden]{display:none}body{background:#fff;color:#000}.card{border:0}}
+</style></head><body>
+<header><h1>Tax Audit – Ledger Scrutiny</h1><p>Import trial balance and books, then generate observations for ledgers, GST, TDS/TCS, section 43B(h) and other income tax compliance.</p>
+<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" data-p="tb">TB import</button><button class="tab" role="tab" aria-selected="false" data-p="dl">Detailed ledger scrutiny</button></div></header>
+<main>
+<section id="tb" class="pane">
+<div class="card"><h2>Import detailed trial balance</h2><p class="mut">PDF, Excel (.xlsx/.xls/.csv) or TXT. Each row should have the ledger name followed by closing debit and credit (group headings on their own lines are picked up).</p>
+<div class="row"><input type="file" id="tbf" accept=".pdf,.xlsx,.xls,.csv,.txt"><span id="msg"></span></div></div>
+<div id="tbout"></div></section>
+
+<section id="dl" class="pane" hidden>
+<div class="card"><h2>Audit inputs</h2>
+<div class="row"><label>Financial year ending 31 March <select id="fy" style="width:auto"></select></label></div>
+<div class="grid" id="slots"></div></div>
+<div class="card"><h3>Section 43B(h) – MSME creditors</h3><p class="mut">List MSME creditor names (one per line). If left blank, every creditor is treated as MSME.</p><textarea id="msme" rows="3"></textarea></div>
+
+<div class="row noprint"><button class="p" id="run">Generate scrutiny report</button><button class="s" id="prt">Print / save as PDF</button><button class="s" id="cpy">Copy report for Word</button><span id="rmsg" class="mut"></span></div>
+<div id="rep" class="card" hidden></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const S={tb:[],f:{}};
+try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==b.dataset.p)});
+/* ---------- file reading ---------- */
+async function readRows(f){const n=f.name.toLowerCase(),buf=await f.arrayBuffer();
+ if(/\.(xlsx|xls|xlsm|csv)$/.test(n)){const wb=XLSX.read(buf,{type:'array',cellDates:true});let r=[];wb.SheetNames.forEach(s=>r=r.concat(XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,raw:true,defval:''})));return r}
+ if(n.endsWith('.pdf')){const pdf=await pdfjsLib.getDocument({data:buf}).promise,rows=[];
+  for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent(),ys={};
+   tc.items.forEach(i=>{if(!i.str.trim())return;const y=Math.round(i.transform[5]/3);(ys[y]=ys[y]||[]).push(i)});
+   Object.keys(ys).map(Number).sort((a,b)=>b-a).forEach(y=>{const it=ys[y].sort((a,b)=>a.transform[4]-b.transform[4]);let c=[],cur='',end=null;
+    it.forEach(i=>{const x=i.transform[4];if(end!==null&&x-end>8){c.push(cur);cur=''}cur+=(cur&&end!==null&&x-end>1?' ':'')+i.str;end=x+i.width});c.push(cur);rows.push(c)})}
+  return rows}
+ return new TextDecoder().decode(buf).split(/\r?\n/).map(l=>l.trim().split(/\t|\s{2,}|\|/))}
+const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function pdate(c){if(c instanceof Date)return c;if(typeof c!=='string')return null;const m=c.trim().match(/^(\d{1,2})[-\/. ]([A-Za-z]{3}|\d{1,2})[a-z]*[-\/. ,]*(\d{2,4})$/);if(!m)return null;const mo=isNaN(m[2])?MON[m[2].toLowerCase()]:+m[2]-1;if(mo==null||mo>11)return null;let y=+m[3];if(y<100)y+=2000;return new Date(y,mo,+m[1])}
+function pnum(c){if(typeof c==='number')return c;if(typeof c!=='string')return null;const m=c.replace(/[₹,\s]/g,'').match(/^(\(?-?)(\d+(?:\.\d+)?)\)?(dr|cr)?\.?$/i);if(!m)return null;let v=+m[2];if(/[(-]/.test(m[1])||/cr/i.test(m[3]||''))v=-v;return v}
+const cl=r=>r.filter(x=>x!==''&&x!=null);
+const isTxt=x=>typeof x==='string'&&pnum(x)==null&&!pdate(x);
+/* ---------- parsers ---------- */
+function parseTB(rows){const out=[];let grp='';rows.forEach(r=>{const c=cl(r),t=c.filter(isTxt);if(!t.length)return;const name=t[0].trim(),nums=c.map(pnum).filter(x=>x!=null);
+ if(/^(total|grand total|particulars|trial balance|ledger|name of|as on|page)/i.test(name))return;
+ if(!nums.length){if(name.length<70)grp=name;return}
+ let dr=0,cr=0;if(nums.length>=2){dr=Math.abs(nums[nums.length-2]);cr=Math.abs(nums[nums.length-1])}else if(nums[0]<0)cr=-nums[0];else dr=nums[0];
+ out.push({name,grp,dr,cr,bal:dr-cr})});return out}
+function parseLedgers(rows){const L=[];let cur=null,grp='',h=null;const mk=n=>{cur={name:n,group:grp,e:[],open:0,close:null};L.push(cur)};
+ rows.forEach(r=>{const c=cl(r);if(!c.length)return;const j=c.map(x=>x instanceof Date?'':String(x)).join(' ');let m;
+  if(m=j.match(/^(?:ledger|account|a\/c|ledger account)\s*[:\-]\s*(.+)/i)){mk(m[1].trim());return}
+  if(m=j.match(/^(?:group|under)\s*[:\-]\s*(.+)/i)){grp=m[1].trim();if(cur&&!cur.e.length)cur.group=grp;return}
+  if(/debit/i.test(j)&&/credit/i.test(j)){h={n:r.length,dr:r.findIndex(x=>/debit|^dr$|payment/i.test(x)),cr:r.findIndex(x=>/credit|^cr$|receipt/i.test(x)),bal:/balance/i.test(j)};return}
+  const d=c.map(pdate).find(x=>x);
+  if(!d){const nums=c.map(pnum).filter(x=>x!=null),t=c.filter(isTxt);
+   if(cur&&nums.length&&/closing/i.test(j)){cur.close=nums[nums.length-1];return}
+   if(cur&&nums.length&&/opening/i.test(j)){cur.open=nums[nums.length-1];return}
+   if(!nums.length&&t.length===1&&t[0].length<80&&!/^(total|page|date|particulars)/i.test(t[0]))mk(t[0].trim());return}
+  if(!cur)mk('Unnamed ledger');let dr=0,cr=0;
+  if(h&&r.length===h.n&&h.dr>=0&&h.cr>=0){dr=Math.abs(pnum(r[h.dr])||0);cr=Math.abs(pnum(r[h.cr])||0)}
+  else{let n=c.filter(x=>!pdate(x)).map(pnum).filter(x=>x!=null);if(h&&h.bal&&n.length>2)n=n.slice(0,-1);
+   if(n.length>=2){dr=Math.abs(n[n.length-2]);cr=Math.abs(n[n.length-1])}else if(n.length){if(n[0]<0)cr=-n[0];else dr=n[0]}}
+  cur.e.push({d,narr:c.filter(isTxt).join(' '),dr,cr})});
+ L.forEach(l=>{l.totDr=l.e.reduce((a,e)=>a+e.dr,0);l.totCr=l.e.reduce((a,e)=>a+e.cr,0);l.last=l.e.reduce((a,e)=>!a||e.d>a?e.d:a,null)});return L.filter(l=>l.e.length||l.close!=null)}
+function parseReg(rows){const hi=rows.findIndex(r=>{const j=r.join(' ');return/date/i.test(j)&&/taxable|value|amount/i.test(j)});if(hi<0)return{ok:false,recs:[]};const H=rows[hi],ix=(re,not=[])=>H.findIndex((x,i)=>re.test(String(x))&&!not.includes(i));
+ const c={date:ix(/date/i),party:ix(/party|particular|name|customer|supplier|vendor/i),gstin:ix(/gstin|gst no|uin/i),inv:ix(/inv|bill|vch|voucher/i)};c.taxable=ix(/taxable|basic|net value|^value/i);c.cgst=ix(/cgst|central/i);c.sgst=ix(/sgst|state tax|utgst/i);c.igst=ix(/igst|integrated/i);c.total=ix(/gross|total|invoice value|amount/i,[c.taxable]);
+ const g=(r,k)=>c[k]>=0?Math.abs(pnum(r[c[k]])||0):0,recs=[];
+ rows.slice(hi+1).forEach(r=>{if(r.length!==H.length)return;const d=pdate(r[c.date]);if(!d)return;recs.push({d,party:String(r[c.party]??''),gstin:c.gstin>=0?String(r[c.gstin]).trim():null,inv:String(r[c.inv]??''),tx:g(r,'taxable'),cg:g(r,'cgst'),sg:g(r,'sgst'),ig:g(r,'igst'),tot:g(r,'total')})});
+ return{ok:recs.length>0,recs}}
+function parseTDS(rows){const out=[];let hd=null;rows.forEach(r=>{const j=r.join(' ');if(/tds|tax deducted/i.test(j)&&/amount|paid|credit/i.test(j)&&!cl(r).some(x=>pnum(x)!=null)){hd=r;return}
+ const c=cl(r),t=c.filter(isTxt);if(!t.length)return;const n=c.map(pnum).filter(x=>x!=null);if(!n.length||/^total|grand/i.test(t[0]))return;
+ const sec=(c.join(' ').match(/\b19[0-9][A-Z]{0,2}\b|\b206C[A-Z0-9()]*/i)||[''])[0].toUpperCase();let amt=n[0],tds=n.length>1?n[n.length-1]:0;
+ if(hd){const ia=hd.findIndex(x=>/amount|paid|credit|gross/i.test(x)),it=hd.findIndex(x=>/tds|tax ded/i.test(x));if(r.length===hd.length&&ia>=0&&it>=0){amt=Math.abs(pnum(r[ia])||0);tds=Math.abs(pnum(r[it])||0)}}
+ out.push({name:t[0].trim(),sec,amt:Math.abs(amt),tds:Math.abs(tds)})});return out}
+/* ---------- slots ---------- */
+const SL=[['sales','Sales register'],['purch','Purchase register'],['bank','Bank book'],['cash','Cash book'],['ledg','All ledgers (group name in heading)'],['cred','Creditors closing balance as on 31 March'],['nxt','Creditors ledgers April–June (next year)'],['tds','TDS report']];
+$('#slots').innerHTML=SL.map(([k,l])=>`<div class="slot"><label for="f_${k}">${l}</label><input type="file" id="f_${k}" data-k="${k}" multiple accept=".pdf,.xlsx,.xls,.csv,.txt"><small id="s_${k}">No file</small></div>`).join('');
+document.querySelectorAll('#slots input').forEach(i=>i.onchange=async()=>{const k=i.dataset.k;S.f[k]=[];$('#s_'+k).textContent='Reading…';
+ for(const f of i.files){try{S.f[k].push({name:f.name,rows:await readRows(f)})}catch(e){S.f[k].push({name:f.name+' (unreadable)',rows:[]})}}
+ $('#s_'+k).textContent=S.f[k].map(x=>x.name+' – '+x.rows.length+' rows').join('; ')||'No file';
+ });
+const fy=$('#fy');for(let y=2027;y>=2022;y--)fy.add(new Option(`FY ${y-1}-${String(y).slice(2)} (31-03-${y})`,y));fy.value=2026;
+/* ---------- TB analysis ---------- */
+const RK=[[/suspense|misc.*(exp|dr)|difference|adjust|clearing/,3,'Suspense / adjustment head','Obtain break-up, clear or reclassify'],
+[/director|partner|proprietor|shareholder|promoter|relative|related|associate|group co/,3,'Related-party balance','40A(2)(b), 269SS/269T, 2(22)(e), 3CD cl. 23 and 31'],
+[/unsecured|loan from|borrow|deposit received|share application|loans? \(liab/,3,'Loans / deposits received','Confirmations, mode of receipt, section 68 / 269SS'],
+[/loans? & advances|advance|deposit|prepaid|due from/,2,'Advances / deposits','Recoverability, ageing, 36(1)(vii)'],
+[/creditor|payable|supplier/,2,'Creditors','43B(h), TDS, ageing, circularisation'],
+[/debtor|receivable|customer/,2,'Debtors','Ageing, bad debts, confirmations'],
+[/^cash|cash in hand|cash on hand/,2,'Cash','Cash count, 269ST / 40A(3), negative balance'],
+[/^sales?|turnover|revenue|income from op|^purchase|job work/,2,'Revenue / purchases','Completeness, GST reconciliation, cut-off, 44AB'],
+[/fixed asset|plant|machin|building|vehicle|furniture|computer|equipment|capital work|wip/,2,'Fixed assets','Capex vs revenue, depreciation, 43(1) cash payments'],
+[/repair|maintenan|travel|conveyance|entertain|donation|gift|promotion|hospitality|misc|penalt|fine|personal|welfare|telephone|mobile|fuel|petrol|insurance/,2,'Disallowance-sensitive expense','37(1), 40A(3), 17(5) GST, personal element'],
+[/commission|brokerage|professional|legal|consult|contract|labou?r|freight|transport|rent|interest|royalty|technical|advertis|security/,2,'TDS / RCM-sensitive expense','TDS under Chapter XVII-B, RCM, 40(a)(ia)'],
+[/gst|igst|cgst|sgst|tds|tcs|\bpf\b|\besi\b|provident|duty|cess|tax/,2,'Statutory dues','43B, reconcile with returns, due-date payment'],
+[/provision|outstanding|accrued/,2,'Provisions','Unascertained liability, reversal, section 37'],
+[/bank|\bcc\b|\bod\b|overdraft/,1,'Bank','BRS, cut-off, interest'],[/capital|reserve|drawing|surplus/,1,'Capital / reserves','Roll-forward, drawings']];
+function scoreTB(t){const T=S.turn,p=Math.abs(t.bal)/T*100,key=(t.name+' '+t.grp).toLowerCase();let s=0,rs=[],pr='';
+ if(p>=5){s+=3;rs.push(`Large: ${p.toFixed(1)}% of turnover`)}else if(p>=1){s+=2;rs.push(`Material: ${p.toFixed(2)}% of turnover`)}else if(p>=.25)s+=1;
+ let best=null;RK.forEach(r=>{if(r[0].test(key)&&(!best||r[1]>best[1]))best=r});if(best){s+=best[1];rs.push(best[2]);pr=best[3]}
+ if(/creditor|liabilit|loan|capital|payable/.test(key)&&t.bal>0&&!/advance|loans? &|deposit/.test(t.name.toLowerCase())){s+=3;rs.push('Debit balance in liability-type ledger')}
+ if(/debtor|asset|advance|cash|bank|deposit/.test(key)&&t.bal<0&&!/\bod\b|overdraft|\bcc\b/.test(key)){s+=3;rs.push('Credit balance in asset-type ledger')}
+ if(/^cash|cash in hand/.test(key)&&t.bal<0){s+=2}
+ if(Math.abs(t.bal)>=1e5&&Math.abs(t.bal)%10000===0){s+=1;rs.push('Round-sum balance')}
+ return{s,risk:s>=6?'High':s>=3?'Medium':'Low',rs:rs.slice(0,3).join('; ')||'Routine',pr:pr||'Analytical review and vouching on sample basis'}}
+$('#tbf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#msg').textContent='Reading…';
+ try{S.tb=parseTB(await readRows(f))}catch(x){$('#msg').textContent='Could not read file.';return}
+ if(!S.tb.length){$('#msg').textContent='No ledger rows found. Check that the file has ledger names with debit/credit columns.';return}
+ const sales=S.tb.filter(t=>/^sales?|turnover|revenue from op/i.test(t.name)&&t.cr>0).reduce((a,t)=>a+t.cr,0);S.turn=sales||S.tb.reduce((a,t)=>a+t.dr,0)/2||1;
+ S.tb.forEach(t=>Object.assign(t,scoreTB(t)));S.tb.sort((a,b)=>b.s-a.s);$('#msg').textContent=S.tb.length+' ledgers read';drawTB()};
+function drawTB(flt='All'){const c={High:0,Medium:0,Low:0};S.tb.forEach(t=>c[t.risk]++);
+ const rows=S.tb.filter(t=>flt==='All'||t.risk===flt);
+ $('#tbout').innerHTML=`<div class="card"><div class="sum">${['High','Medium','Low'].map(k=>`<div class="${k}" style="border-left-color:currentColor"><b>${c[k]}</b>${k} risk</div>`).join('')}<div><b>${inr(S.turn)}</b>Turnover base</div></div>
+ <p class="mut">Ranking uses quantum against turnover (materiality bands 0.25% / 1% / 5%), nature of ledger, balance anomalies (wrong-side balances, round sums, suspense, related parties) and tax sensitivity (TDS, GST, 40A(3), 43B). It is a scoring aid for audit planning, not a conclusion.</p>
+ <div class="row"><label>Show <select id="rf" style="width:auto">${['All','High','Medium','Low'].map(x=>`<option${x===flt?' selected':''}>${x}</option>`).join('')}</select></label></div>
+ <div class="tw"><table><tr><th>Ledger</th><th>Group</th><th class="n">Debit</th><th class="n">Credit</th><th>Risk</th><th>Why</th><th>Suggested procedure</th></tr>${rows.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.grp)}</td><td class="n">${t.dr?inr(t.dr):''}</td><td class="n">${t.cr?inr(t.cr):''}</td><td><span class="chip ${t.risk}">${t.risk}</span></td><td>${esc(t.rs)}</td><td>${esc(t.pr)}</td></tr>`).join('')}</table></div></div>`;
+ $('#rf').onchange=e=>drawTB(e.target.value)}
+/* ---------- detailed scrutiny ---------- */
+const norm=s=>String(s).toLowerCase().replace(/\b(m\/s|mrs?|pvt|private|ltd|limited|llp|and|co|company|the)\b/g,' ').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+const same=(a,b)=>{const x=norm(a),y=norm(b);if(!x.length||!y.length)return false;const i=x.filter(t=>y.includes(t)).length;return i>=Math.min(2,x.length,y.length)&&i/Math.min(x.length,y.length)>=.75};
+const SEC=[[/contract|labou?r|job work|sub.?contract|advertis|sponsor|hoarding|freight|transport|cartage|truck/,'194C','1% (individual/HUF) / 2% (others)',1,3e4,'₹30,000 single bill / ₹1,00,000 aggregate'],
+[/profession|legal|audit|consult|advis|architect|technical|software|retainer|director.*(fee|remun)/,'194J','10% (2% technical/call-centre)',2,5e4,'₹50,000'],
+[/rent|lease|godown|warehouse hire/,'194I','10% land/building, 2% plant',2,2.4e5,'₹2,40,000'],
+[/commission|brokerage|incentive/,'194H','2%',2,2e4,'₹20,000'],
+[/interest (paid|on)|interest to|loan interest/,'194A','10%',10,5e3,'₹5,000 (non-bank)'],
+[/salar|wages|bonus/,'192','Slab rates',0,0,'Salary TDS – verify Form 24Q']];
+const SEV={High:0,Medium:1,Low:2,Info:3};
+function run(){const fyE=+fy.value,end=new Date(fyE,2,31),st=new Date(fyE-1,3,1),O={L:[],G:[],T:[],B:[],O:[]};
+ const add=(k,sev,area,txt,amt,ref)=>O[k].push({sev,area,txt,amt,ref});
+ const P=k=>(S.f[k]||[]).map(x=>x.rows);const ledgers=P('ledg').flatMap(parseLedgers),bankL=P('bank').flatMap(parseLedgers),cashL=P('cash').flatMap(parseLedgers).concat(ledgers.filter(l=>/^cash/i.test(l.name)));
+ const src=ledgers.length?'ledgers':S.tb.length?'trial balance':'';
+ const heads=ledgers.length?ledgers.map(l=>({name:l.name,group:l.group,dr:l.totDr,cr:l.totCr,ex:Math.max(l.totDr-l.totCr,0),bal:l.totDr-l.totCr})):S.tb.map(t=>({name:t.name,group:t.grp,dr:t.dr,cr:t.cr,ex:Math.max(t.bal,0),bal:t.bal}));
+ if(!heads.length)return null;const hk=h=>(h.name+' '+h.group).toLowerCase();
+ const turn=heads.filter(h=>/^sales?|turnover|revenue from op/i.test(h.name)).reduce((a,h)=>a+Math.max(h.cr-h.dr,0),0);
+ /* 1 Ledger scrutiny */
+ ledgers.forEach(l=>{if(!l.e.length)return;const k=(l.name+' '+l.group).toLowerCase(),net=l.totDr-l.totCr,bal=l.close!=null?l.close:net;
+  if(l.last&&l.last<st&&Math.abs(bal)>0)add('L','Medium',l.name,`No transaction during the year (last entry ${l.last.toLocaleDateString('en-IN')}). Old / non-moving balance – confirm recoverability or payability, consider write-back (41(1)) or write-off (36(1)(vii)).`,Math.abs(bal),'Ledger ageing');
+  else if(l.last&&l.last<new Date(fyE,Math.max(end.getMonth()-5,0)-0,1)&&l.last<new Date(fyE-1,9,1)&&Math.abs(bal)>1e4)add('L','Low',l.name,`No movement in the last six months (last entry ${l.last.toLocaleDateString('en-IN')}).`,Math.abs(bal),'Non-moving');
+  if(/creditor|payable|supplier/.test(k)&&net>1)add('L','Medium',l.name,'Debit balance in a creditor ledger – possible advance, wrong posting or excess payment. Reclassify if advance.',net,'Wrong head');
+  if(/debtor|receivable|customer/.test(k)&&net<-1)add('L','Medium',l.name,'Credit balance in a debtor ledger – possible advance from customer or unadjusted receipt. Check GST on advances.',-net,'Wrong head');
+  if(/suspense|difference|adjust|clearing/.test(k)&&Math.abs(net)>1)add('L','High',l.name,'Balance lying in suspense / adjustment ledger – obtain break-up and clear before finalisation.',Math.abs(net),'Suspense');
+  const seen={},dup=[];l.e.forEach(e=>{const a=e.dr||e.cr;if(a<1e4||!e.d)return;const q=e.d.getTime()+'|'+a+'|'+(e.dr?'d':'c');seen[q]=(seen[q]||0)+1;if(seen[q]===2)dup.push(a)});
+  if(dup.length)add('L','Medium',l.name,`${dup.length} possible duplicate posting(s) (same date and amount): ${dup.slice(0,4).map(inr).join(', ')}.`,dup.reduce((a,b)=>a+b,0),'Duplicate entries');
+  const rnd=l.e.filter(e=>{const a=e.dr||e.cr;return a>=5e4&&a%1e4===0});if(rnd.length>=3&&/expens|charges|fees|misc|repair|travel|professional/.test(k))add('L','Low',l.name,`${rnd.length} round-sum entries of ₹50,000 or more – check vouchers and genuineness.`,rnd.reduce((a,e)=>a+(e.dr||e.cr),0),'Round sums');
+  if(/repair|misc|office|general|maintenan|stationery|admin/.test(k)){const cap=l.e.filter(e=>e.dr>=5e3&&/laptop|computer|machin|furniture|air.?condition|\ba\.?c\b|cctv|mobile|printer|software|vehicle|generator/i.test(e.narr));if(cap.length)add('L','Medium',l.name,`${cap.length} entr${cap.length>1?'ies':'y'} appear to be capital in nature (e.g. "${esc(cap[0].narr.slice(0,50))}") booked to revenue – capitalise and claim depreciation; check 17(5)/block credit.`,cap.reduce((a,e)=>a+e.dr,0),'Capital vs revenue');
+   const per=l.e.filter(e=>e.dr>0&&/personal|drawing|school fee|mediclaim|lic\b|birthday|marriage|gift|holiday|jewel/i.test(e.narr));if(per.length)add('L','High',l.name,`${per.length} entr${per.length>1?'ies':'y'} look personal in nature (e.g. "${esc(per[0].narr.slice(0,50))}") – transfer to drawings / disallow under 37(1); no GST ITC.`,per.reduce((a,e)=>a+e.dr,0),'Personal expense')}});
+ const cashRun=[];cashL.forEach(l=>{let run=l.open||0,min=0,md=null;[...l.e].sort((a,b)=>a.d-b.d).forEach(e=>{run+=e.dr-e.cr;if(run<min){min=run;md=e.d}});if(min<-1)add('L','High',l.name,`Negative cash balance of ${inr(-min)} on ${md.toLocaleDateString('en-IN')} – indicates unrecorded receipts, back-dated entries or wrong posting.`,-min,'Cash book')});
+ const sR=P('sales').flatMap(r=>parseReg(r).recs),pR=P('purch').flatMap(r=>parseReg(r).recs);
+ [['Sales',sR,/^sales?/i,'cr'],['Purchase',pR,/^purchase/i,'dr']].forEach(([n,R,re,sd])=>{if(!R.length)return;const rt=R.reduce((a,r)=>a+r.tx,0),lg=heads.filter(h=>re.test(h.name)).reduce((a,h)=>a+(sd==='cr'?h.cr-h.dr:h.dr-h.cr),0);
+  if(lg&&Math.abs(rt-lg)/Math.max(lg,1)>.01)add('L','High',n+' register vs ledger',`${n} register taxable value ${inr(rt)} differs from ledger ${inr(lg)} by ${inr(Math.abs(rt-lg))} – reconcile (also with GSTR-1/2B/3B).`,Math.abs(rt-lg),'Reconciliation');
+  const iv={},d=[];R.forEach(r=>{if(!r.inv)return;const q=norm(r.party).join('')+'|'+r.inv;iv[q]=(iv[q]||0)+1;if(iv[q]===2)d.push(r.inv)});if(d.length)add('L','Medium',n+' register',`Duplicate invoice numbers for the same party: ${d.slice(0,6).join(', ')}.`,0,'Duplicate')});
+ /* 2 GST */
+ const G17=[[/food|beverage|catering|canteen|refreshment|tea|snacks/,'17(5)(b)(i) food, beverages, outdoor catering'],[/club|member|gym|health|fitness|beauty|cosmetic|spa/,'17(5)(b)(ii) club membership, health, fitness, beauty'],[/life insurance|mediclaim|health insurance/,'17(5)(b)(iii) insurance – unless mandatory/same-line supply'],[/motor vehicle|\bcar\b|petrol|diesel|fuel|vehicle (exp|run|maint)|cab|taxi/,'17(5)(a)/(b)(i) motor vehicles & conveyance'],[/construction|civil|works contract|building (repair|work)|renovat|interior/,'17(5)(c)/(d) immovable property'],[/gift|free sample|sample|festival|diwali|promotional/,'17(5)(h) gifts / free samples'],[/personal|travel concession|ltc|holiday|tour/,'17(5)(g)/(b)(iii) personal / travel benefits'],[/stock loss|theft|stolen|destroyed|written off|damage/,'17(5)(h) goods lost, stolen, destroyed']];
+ heads.forEach(h=>{const k=hk(h);if(/gst|tax|duty|cess|sales|income|capital|reserve|creditor|debtor|bank|cash/.test(h.name.toLowerCase()))return;G17.forEach(([re,ref])=>{if(re.test(k)&&h.ex>0)add('G','Medium',h.name,`Expense of this nature – verify that no ITC is claimed in GSTR-3B/ITC ledger (blocked credit). Applicable: ${ref}.`,h.ex,'Sec 17(5) CGST Act')})});
+ const hasRCM=heads.some(h=>/rcm|reverse charge/.test(hk(h)));
+ [[/freight|transport|cartage|lorry|truck|gta/,'goods transport agency (5% / 12%)'],[/legal|advocate|lawyer|arbitrat/,'legal services by advocate'],[/security|guard/,'security services (non-body-corporate)'],[/sitting fee|director/,'director services'],[/rent/,'rent from unregistered / individual landlord (commercial/residential for registered recipient)'],[/sponsor/,'sponsorship services'],[/import|foreign|overseas|abroad|royalty/,'import of services'],[/recovery agent|business correspondent|insurance agent/,'recovery agent / insurance agent']].forEach(([re,d])=>{const x=heads.filter(h=>re.test(h.name.toLowerCase())&&h.ex>0&&!/gst|tds|income|payable|creditor/.test(h.name.toLowerCase()));x.forEach(h=>add('G',hasRCM?'Medium':'High',h.name,`Possible RCM on ${d}. ${hasRCM?'RCM ledger exists – verify liability, payment in cash ledger and ITC availed in the same period':'No RCM / reverse-charge ledger found – RCM liability may not have been discharged'} (Notification 13/2017-CT(R)).`,h.ex,'Sec 9(3)/9(4) CGST Act'))});
+ const ex=heads.filter(h=>/exempt|nil.?rated|export|non.?gst|dividend|interest (received|income|on (fd|deposit))|agricultur/.test(h.name.toLowerCase())&&Math.max(h.cr-h.dr,0)>0);
+ if(ex.length)add('G','Medium',ex.map(h=>h.name).join(', '),'Exempt / non-taxable receipts exist – check Rule 42 reversal on common credits (inputs & input services) and Rule 43 on capital goods; interest on deposits is exempt supply for the value computation (Explanation to Rule 45(2)).',ex.reduce((a,h)=>a+h.cr-h.dr,0),'Rule 42/43 CGST Rules');
+ [['Sales',sR],['Purchase',pR]].forEach(([n,R])=>{if(!R.length)return;const OK=[0,.1,.25,1.5,3,5,12,18,28,40],bad=[],noTax=[];R.forEach(r=>{const t=r.cg+r.sg+r.ig;if(!r.tx)return;const rt=t/r.tx*100;if(t===0&&r.tx>=1e5)noTax.push(r);else if(t>0&&!OK.some(o=>Math.abs(o-rt)<.35))bad.push([r,rt]);
+   if(r.ig>0&&(r.cg>0||r.sg>0))bad.push([r,-1]);else if(Math.abs(r.cg-r.sg)>2)bad.push([r,-2])});
+  bad.slice(0,12).forEach(([r,rt])=>add('G','Medium',n+' register – '+r.party,`Invoice ${esc(r.inv)} dated ${r.d.toLocaleDateString('en-IN')}: ${rt>0?`effective GST rate ${rt.toFixed(2)}% is not a standard slab`:rt===-1?'IGST and CGST/SGST charged together':'CGST and SGST are unequal'} – check rate/classification and place of supply.`,r.tx,'Sec 9 / 12 / 13 / IGST Act'));
+  if(bad.length>12)add('G','Low',n+' register',`${bad.length-12} more rate/tax-head anomalies not listed.`,0,'');
+  if(noTax.length)add('G','Medium',n+' register',`${noTax.length} invoice(s) of ₹1,00,000 or more with nil GST – confirm exempt/nil-rated/export status (valid LUT) or RCM treatment. First: ${esc(noTax[0].party)} ${esc(noTax[0].inv)}.`,noTax.reduce((a,r)=>a+r.tx,0),'Classification')});
+ const un=pR.filter(r=>r.gstin!==null&&r.gstin.length<15&&(r.cg+r.sg+r.ig)>0);if(un.length)add('G','High','Purchase register',`${un.length} invoice(s) show GST charged but no valid GSTIN – ITC not allowed unless supplier is registered and reflected in GSTR-2B (Sec 16(2)(aa)).`,un.reduce((a,r)=>a+r.cg+r.sg+r.ig,0),'Sec 16(2)');
+ const unr=pR.filter(r=>r.gstin!==null&&r.gstin.length<15&&(r.cg+r.sg+r.ig)===0&&r.tx>=5e3);if(unr.length)add('G','Low','Purchase register',`${unr.length} purchase(s) from unregistered parties totalling ${inr(unr.reduce((a,r)=>a+r.tx,0))} – check RCM under 9(4) for notified classes (e.g. specified goods/services).`,0,'Sec 9(4)');
+ if(S.f.nxt)add('G','Info','Creditors',`Unpaid purchase invoices beyond 180 days from invoice date require ITC reversal with interest (Sec 16(2) second proviso, Rule 37). See 43B(h) table for balances unpaid at 30 June.`,0,'Rule 37');
+ /* 3 TDS */
+ const rep=P('tds').flatMap(parseTDS),hasSec=rep.some(r=>r.sec);
+ if(!S.f.tds)add('T','Info','TDS report','TDS report not imported – only indicative applicability can be listed.',0,'');
+ SEC.forEach(([re,sec,rate,mn,th,thd])=>{const x=heads.filter(h=>re.test(h.name.toLowerCase())&&h.ex>0&&!/payable|creditor|tds|gst|prepaid|provision/.test(h.name.toLowerCase()));if(!x.length)return;const base=x.reduce((a,h)=>a+h.ex,0);if(sec==='192'){add('T','Info',x.map(h=>h.name).join(', '),`Salary / wages ${inr(base)} – verify TDS under 192 and Form 24Q reconciliation with payroll.`,base,'Sec 192');return}
+  const exp=base*mn/100,got=rep.filter(r=>hasSec?r.sec.startsWith(sec):false).reduce((a,r)=>a+r.tds,0);
+  if(base<th){add('T','Info',x.map(h=>h.name).join(', '),`Total ${inr(base)} is below the ${sec} threshold (${thd}) at head level – confirm party-wise.`,base,'Sec '+sec);return}
+  if(!S.f.tds)add('T','Medium',x.map(h=>h.name).join(', '),`${sec} applicable (rate ${rate}; threshold ${thd}). Minimum expected TDS about ${inr(exp)}.`,base,'Sec '+sec);
+  else if(!hasSec)add('T','Info',x.map(h=>h.name).join(', '),`${sec} applicable; expected TDS at least ${inr(exp)} on ${inr(base)} (report has no section column – verify party-wise).`,base,'Sec '+sec);
+  else if(got<exp*.95)add('T',got===0?'High':'Medium',x.map(h=>h.name).join(', '),`${got===0?'No TDS under '+sec+' in report':'Short deduction under '+sec}: expense ${inr(base)}, minimum TDS ${inr(exp)}, reported ${inr(got)}, shortfall ${inr(exp-got)}. Consequence: 30% disallowance u/s 40(a)(ia) (about ${inr(base*.3)}) and interest u/s 201(1A).`,exp-got,'Sec '+sec+' / 40(a)(ia)')});
+ const rmap={'194C':1,'194J':2,'194I':2,'194H':2,'194A':10,'194Q':.1};
+ rep.forEach(r=>{const m=Object.keys(rmap).find(k=>r.sec.startsWith(k));if(!m||!r.amt)return;const e=r.tds/r.amt*100;if(r.tds===0&&r.amt>=3e4)add('T','High',r.name,`${m}: amount ${inr(r.amt)} with no TDS in report.`,r.amt*rmap[m]/100,'Sec '+m);else if(e<rmap[m]*.9&&r.amt>=3e4)add('T','Medium',r.name,`${m}: effective rate ${e.toFixed(2)}% vs minimum ${rmap[m]}% – short deduction of ${inr(r.amt*rmap[m]/100-r.tds)} (check lower-deduction certificate / PAN status; 206AA may apply at 20%).`,r.amt*rmap[m]/100-r.tds,'Sec '+m)});
+ if(rep.length){const EX=/bank|cash|gst|tds|tax|capital|sales|purchase|salar|stock|deprec|reserve|drawing|loan|duty|cess|pf|esi|wages|profit/i,missing=[];
+  const pl=ledgers.filter(l=>l.totDr>=3e4&&!EX.test(l.name)&&(!l.group||/creditor|payable|supplier|expens|vendor/i.test(l.group)));pl.forEach(l=>{if(!rep.some(r=>same(r.name,l.name)))missing.push(l)});missing.sort((a,b)=>b.totDr-a.totDr).slice(0,40).forEach(l=>add('T','Medium',l.name,`Party not found in TDS report although debits total ${inr(l.totDr)}. Verify applicability of 194C/194J/194H/194I/194A/194Q and PAN/declaration status; if liable, 40(a)(ia) and 201 consequences apply.`,l.totDr,'Chapter XVII-B'))}
+ const p194=heads.filter(h=>/^purchase/i.test(h.name)).reduce((a,h)=>a+h.dr,0);if(p194>5e6)add('T','Medium','Purchases',`Purchases ${inr(p194)} exceed ₹50 lakh – check 194Q (0.1%, if buyer turnover > ₹10 crore in preceding year) party-wise on excess over ₹50 lakh.`,p194-5e6,'Sec 194Q');
+ const tc=heads.filter(h=>/scrap|timber|tendu|liquor|mineral|coal|lignite|iron ore|motor vehicle sale/.test(h.name.toLowerCase())&&Math.max(h.cr-h.dr,0)>0);tc.forEach(h=>add('T','Medium',h.name,'Sale of a TCS-notified commodity (scrap 1%, timber 2.5%, minerals, liquor, etc.) – verify collection under 206C(1) and filing of 27EQ.',h.cr-h.dr,'Sec 206C(1)'));
+ if(fyE<=2025&&turn>1e8)add('T','Medium','Sales','Turnover exceeds ₹10 crore – check 206C(1H) TCS (0.1% on receipts above ₹50 lakh per buyer) for the period up to 30-09-2024.',turn,'Sec 206C(1H)');
+ if(heads.some(h=>/foreign|overseas|remittance|import/.test(hk(h))))add('T','Medium','Foreign payments','Payments to non-residents / foreign remittances: check 195 TDS, Form 15CA/15CB and 206C(1G) TCS.',0,'Sec 195');
+ /* 4 43B(h) */
+ const cr=P('cred').flatMap(parseTB).map(t=>({name:t.name,bal:Math.abs(t.bal)})).filter(t=>t.bal>0),nx=P('nxt').flatMap(parseLedgers),ml=$('#msme').value.split('\n').map(x=>x.trim()).filter(Boolean),d15=new Date(fyE,3,15),d45=new Date(fyE,4,15);let B={rows:[],t:0,a:0,b:0};
+ cr.forEach(c=>{const l=nx.find(x=>same(x.name,c.name)),ms=!ml.length||ml.some(m=>same(m,c.name)),p=(dt)=>l?l.e.filter(e=>e.d>end&&e.d<=dt).reduce((a,e)=>a+e.dr,0):0;
+  const p15=p(d15),p45=p(d45);B.rows.push({n:c.name,bal:c.bal,ms,found:!!l,p15,p45,u15:ms?Math.max(c.bal-p15,0):0,u45:ms?Math.max(c.bal-p45,0):0});});
+ B.rows.forEach(r=>{B.t+=r.bal;B.a+=r.u15;B.b+=r.u45});
+ if(!S.f.cred)add('B','Info','Creditors','Creditor closing balances (31 March) not imported.',0,'Sec 43B(h)');else if(!S.f.nxt)add('B','Medium','Creditors','April–June ledgers not imported – every closing balance is shown as unpaid in the table below.',B.a,'Sec 43B(h)');
+ /* 5 Other IT */
+ if(turn)add('O','Info','Turnover',`Turnover ${inr(turn)}. Tax audit u/s 44AB: threshold ₹1 crore (₹10 crore if cash receipts and payments each ≤ 5%); presumptive scheme ineligibility and 44AB(e) need checking.`,turn,'Sec 44AB');
+ const cp=[],cr2=[];cashL.forEach(l=>l.e.forEach(e=>{if(e.cr>1e4&&!/bank|withdraw|transfer|contra|salary|wages/i.test(e.narr))cp.push(e);if(e.dr>=2e5)cr2.push(e)}));
+ if(cp.length)add('O','High','Cash book',`${cp.length} cash payment(s) above ₹10,000 aggregating ${inr(cp.reduce((a,e)=>a+e.cr,0))} – disallow 100% under 40A(3)/(3A) unless exception in Rule 6DD applies (₹35,000 for transporters). Largest: ${inr(Math.max(...cp.map(e=>e.cr)))} – ${esc(cp.sort((a,b)=>b.cr-a.cr)[0].narr.slice(0,60))}. Also Section 43(1)/35AD for assets, 3CD cl. 21(d).`,cp.reduce((a,e)=>a+e.cr,0),'Sec 40A(3), Rule 6DD');
+ if(cr2.length)add('O','High','Cash book',`${cr2.length} cash receipt(s) of ₹2,00,000 or more – check 269ST (penalty u/s 271DA equal to amount received); also 269SS for loans/advances ≥ ₹20,000.`,cr2.reduce((a,e)=>a+e.dr,0),'Sec 269ST');
+ const cl20=cashL.flatMap(l=>l.e.filter(e=>e.dr>=2e4&&/loan|deposit|advance|capital|director|partner/i.test(e.narr)));if(cl20.length)add('O','High','Cash book',`${cl20.length} cash receipt(s) of ₹20,000+ in nature of loan/deposit/advance – 269SS/271D, 3CD cl. 31(a).`,cl20.reduce((a,e)=>a+e.dr,0),'Sec 269SS');
+ const bd=bankL.flatMap(l=>l.e.filter(e=>e.dr>=5e4&&/cash dep|cash deposit|by cash|cdm/i.test(e.narr)));if(bd.length)add('O','Medium','Bank book',`${bd.length} cash deposit(s) of ₹50,000+ totalling ${inr(bd.reduce((a,e)=>a+e.dr,0))} – tie to cash book / sales, check source (section 68) and 3CD cl. 44 cash receipts.`,bd.reduce((a,e)=>a+e.dr,0),'Sec 68');
+ heads.forEach(h=>{const k=hk(h),nm=h.name.toLowerCase();
+  if(/director|partner|proprietor|shareholder|promoter|relative|related|associate|sister|holding|subsidiary/.test(nm))add('O','Medium',h.name,`Related-party ledger (net ${inr(Math.abs(h.bal))}) – 40A(2)(b) reasonableness, 3CD cl. 23, interest at market rate, 2(22)(e) deemed dividend for loans from closely held company, remuneration limits u/s 40(b).`,Math.abs(h.bal),'Sec 40A(2)/2(22)(e)');
+  if(/unsecured|loan from|share application|gift/.test(nm)&&Math.abs(h.bal)>0)add('O','Medium',h.name,'Loans / receipts from persons – obtain confirmation, PAN, ITR and source (68), repayment/acceptance through banking channel (269SS/269T), 56(2)(x) for gifts.',Math.abs(h.bal),'Sec 68/269T');
+  if(/penalt|fine|late fee|interest on (tds|gst|income tax|tax)|donation|csr|political|personal|club/.test(nm)&&h.ex>0)add('O','High',h.name,'Expense not allowable – add back (penalty/fine for law infraction, interest on statutory dues, donation, CSR, personal) and report in 3CD cl. 21(a).',h.ex,'Sec 37(1)/40(a)(ii)/80G');
+  if(/provision|outstanding/.test(nm)&&!/tax|gst|tds|salary|wages|audit/.test(nm)&&h.cr>0)add('O','Medium',h.name,'Provision – unascertained liabilities are not deductible (37(1)); allow on crystallisation. Check TDS on provisions (booked on credit/accrual).',h.cr,'Sec 37 / 194 TDS on credit');
+  if(/(gst|tds|pf|esi|provident|bonus|leave|professional tax|excise|municipal).*(payable|due|outstanding)/.test(nm)&&h.cr-h.dr>0)add('O','Medium',h.name,'Statutory dues outstanding at year end – allowable only if paid before the ITR due date (43B); employee PF/ESI is allowed only if paid by the due date under the relevant Act (36(1)(va)). Report in 3CD cl. 26.',h.cr-h.dr,'Sec 43B / 36(1)(va)');
+  if(/fixed asset|plant|machin|vehicle|furniture|computer|building/.test(k)&&h.dr>0&&!/deprec|accumulated/.test(nm))add('O','Low',h.name,'Asset additions – check put-to-use date (half rate if < 180 days), cash payment above ₹10,000 (43(1)), 3CD cl. 18 block-wise, additional depreciation, and GST ITC/17(5).',h.dr,'Sec 32 / 43(1)');
+  if(/dividend|agricultur|exempt income|ppf|tax.?free/.test(nm)&&Math.max(h.cr-h.dr,0)>0)add('O','Medium',h.name,'Exempt income – compute disallowance of related expenses under 14A / Rule 8D and report in 3CD cl. 7/28.',h.cr-h.dr,'Sec 14A');
+  if(/interest/.test(nm)&&h.ex>0&&heads.some(x=>/director|partner|loans? & advances/.test(x.name.toLowerCase())&&x.bal>0))add('O','Low',h.name,'Interest-bearing borrowings with interest-free advances/loans given – examine 36(1)(iii) disallowance for diversion of funds.',h.ex,'Sec 36(1)(iii)');});
+ const bt=heads.filter(h=>/^purchase/i.test(h.name)).reduce((a,h)=>a+h.dr,0);if(turn&&bt&&bt/turn>.95)add('O','Low','Purchases vs sales','Purchases are above 95% of sales – check gross profit rate trend, stock valuation (145A, 3CD cl. 14) and quantitative details (cl. 35).',bt,'Sec 145A');
+ 
+ return{O,B,src,n:heads.length,fyE,counts:{sR:sR.length,pR:pR.length,tds:rep.length,led:ledgers.length}}}
+const SECT=[['L','1. Ledger scrutiny observations'],['G','2. GST related observations'],['T','3. Income tax – TDS / TCS observations'],['B','4. Section 43B(h) compliance'],['O','5. Other income tax compliance']];
+function tbl(a){if(!a.length)return'<p class="mut">No observations arising from the data provided.</p>';a.sort((x,y)=>SEV[x.sev]-SEV[y.sev]||y.amt-x.amt);return`<div class="tw"><table><tr><th>#</th><th>Risk</th><th>Ledger / area</th><th>Observation</th><th class="n">Amount</th><th>Reference</th></tr>${a.map((o,i)=>`<tr><td>${i+1}</td><td><span class="chip ${o.sev}">${o.sev==='Info'?'Note':o.sev}</span></td><td>${esc(o.area)}</td><td>${o.txt}</td><td class="n">${o.amt?inr(o.amt):''}</td><td>${esc(o.ref)}</td></tr>`).join('')}</table></div>`}
+$('#run').onclick=()=>{$('#rmsg').textContent='Analysing…';setTimeout(()=>{let R;try{R=run()}catch(e){$('#rmsg').textContent='Error: '+e.message;return}
+ if(!R){$('#rmsg').textContent='Import the All ledgers file (or a trial balance on the first tab) first.';return}
+ const fyl=`FY ${R.fyE-1}-${String(R.fyE).slice(2)}`;let h=`<h2 style="margin-top:0">Ledger scrutiny report – ${fyl}</h2><p class="mut">Source: ${R.src}, ${R.n} ledgers; ${R.counts.sR} sales and ${R.counts.pR} purchase register lines; ${R.counts.tds} TDS report lines. Observations are system-generated from imported data and need professional verification against vouchers and returns.</p>`;
+ SECT.forEach(([k,t])=>{h+=`<h2>${t}</h2>`;if(k==='B'){h+=tbl(R.O.B);const B=R.B;if(B.rows.length){h+=`<p>MSME creditors are tested at 15 days (no written agreement, 15 April) and 45 days (with written agreement, 15 May). Unpaid amounts are disallowed under 43B(h) in the year of accrual and allowed in the year of payment. Day-count is approximated from the closing date, not from each invoice.</p><div class="tw"><table><tr><th>Creditor</th><th>MSME</th><th class="n">Closing</th><th class="n">Paid by 15 Apr</th><th class="n">Paid by 15 May</th><th class="n">Disallowance @15 days</th><th class="n">Disallowance @45 days</th></tr>${B.rows.map(r=>`<tr><td>${esc(r.n)}${r.found?'':' <span class="mut">(no ledger for Apr–Jun)</span>'}</td><td>${r.ms?'Yes':'No'}</td><td class="n">${inr(r.bal)}</td><td class="n">${inr(r.p15)}</td><td class="n">${inr(r.p45)}</td><td class="n">${r.u15?inr(r.u15):'–'}</td><td class="n">${r.u45?inr(r.u45):'–'}</td></tr>`).join('')}<tr><th>Total</th><th></th><th class="n">${inr(B.t)}</th><th></th><th></th><th class="n">${inr(B.a)}</th><th class="n">${inr(B.b)}</th></tr></table></div>`}}else h+=tbl(R.O[k])});
+ 
+ $('#rep').hidden=false;$('#rep').innerHTML=h;$('#rmsg').textContent='Report ready below.';$('#rep').scrollIntoView({behavior:'smooth'})},30)};
+$('#prt').onclick=()=>{$('#rmsg').textContent='Use the artifact menu: Export → PDF.'};
+$('#cpy').onclick=()=>{const r=$('#rep');if(r.hidden){$('#rmsg').textContent='Generate the report first.';return}const g=document.createRange();g.selectNodeContents(r);const s=getSelection();s.removeAllRanges();s.addRange(g);let ok=false;try{ok=document.execCommand('copy')}catch(e){}$('#rmsg').textContent=ok?'Copied – paste into Word.':'Copy blocked here; select the report and copy manually.';s.removeAllRanges()};
+</script></body></html>
